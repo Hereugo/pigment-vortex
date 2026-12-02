@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06040d">
+  <link rel="icon" href="data:,">
+  <title>Pigment Vortex</title>
+  <style>
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #06040d;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #status {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      padding: 2rem;
+      margin: 0;
+      color: #e6daf7;
+      font: 1rem/1.5 system-ui, sans-serif;
+      text-align: center;
+    }
+
+    #status[hidden] {
+      display: none;
+    }
+
+    #controls {
+      position: fixed;
+      inset-block-start: max(12px, env(safe-area-inset-top));
+      inset-inline-end: max(12px, env(safe-area-inset-right));
+      width: min(312px, calc(100vw - 24px));
+    }
+
+    #controls .lil-gui {
+      --background-color: #171326;
+      --title-background-color: #211b32;
+      --text-color: #efeaf7;
+      --title-text-color: #f6f1fa;
+      --widget-color: #342b46;
+      --hover-color: #463b59;
+      --focus-color: #57496d;
+      --number-color: #9ce8ef;
+      --font-size: 13px;
+      --input-font-size: 13px;
+      --name-width: 50%;
+      --padding: 9px;
+      --spacing: 5px;
+      --widget-height: 23px;
+      --slider-input-min-width: 6ch;
+      --color-input-min-width: 7ch;
+      color-scheme: dark;
+    }
+
+    #controls .lil-gui.lil-root {
+      width: 100%;
+      max-height: calc(100vh - 24px);
+      max-height: calc(100dvh - 24px);
+      border: 1px solid #514762;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px #06040d66;
+    }
+
+    #controls .lil-root > .lil-title {
+      min-height: 34px;
+      flex-shrink: 0;
+      font-weight: 650;
+    }
+
+    #controls .lil-title::before {
+      content: "";
+      width: 0.4em;
+      height: 0.4em;
+      margin-inline: 1px 8px;
+      padding: 0;
+      border: solid currentColor;
+      border-width: 0 1.5px 1.5px 0;
+      transform: translateY(-0.15em) rotate(45deg);
+    }
+
+    #controls .lil-closed > .lil-title::before {
+      transform: translateY(-0.03em) rotate(-45deg);
+    }
+
+    #controls :is(button, input):focus-visible,
+    #controls .lil-widget:has(select:focus-visible) .lil-display,
+    #controls .lil-display:has(input[type="color"]:focus-visible) {
+      outline: 2px solid #9ce8ef;
+      outline-offset: -2px;
+    }
+
+    @media (max-width: 520px) {
+      #controls {
+        inset-block-start: auto;
+        inset-block-end: max(12px, env(safe-area-inset-bottom));
+      }
+
+      #controls .lil-gui.lil-root {
+        max-height: 64vh;
+        max-height: 64dvh;
+      }
+    }
+
+    @media (pointer: coarse) {
+      #controls .lil-gui {
+        --input-font-size: 16px;
+        --spacing: 7px;
+        --widget-height: 35px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #controls .lil-transition > .lil-children {
+        transition-duration: 1ms;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas aria-label="Luminous cellular marbling swirling around a scarlet vortex"></canvas>
+  <p id="status" role="status" hidden></p>
+  <aside id="controls" aria-label="Shader controls" hidden></aside>
+  <script type="module">
+    try {
+      if (location.protocol === "file:") {
+        throw new Error("Serve this folder over HTTP to load the shader.");
+      }
+      await import("./preview.js");
+    } catch (error) {
+      const status = document.querySelector("#status");
+      status.textContent = error.message;
+      status.hidden = false;
+      console.error(error);
+    }
+  </script>
+</body>
+</html>
