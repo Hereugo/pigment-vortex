@@ -95,6 +95,33 @@
       transform: translateY(-0.03em) rotate(-45deg);
     }
 
+    #controls .preset-folder {
+      --name-width: 35%;
+      --string-color: var(--text-color);
+    }
+
+    #controls .preset-folder .lil-widget {
+      min-width: 0;
+    }
+
+    #controls .preset-folder .lil-option .lil-display {
+      width: 100%;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    #controls .preset-folder input::placeholder {
+      color: #bfb3ce;
+    }
+
+    #controls .preset-notice:not(:empty),
+    #controls .screenshot-notice:not(:empty) {
+      padding: 3px var(--padding) 8px;
+      color: var(--number-color);
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+
     #controls :is(button, input):focus-visible,
     #controls .lil-widget:has(select:focus-visible) .lil-display,
     #controls .lil-display:has(input[type="color"]:focus-visible) {

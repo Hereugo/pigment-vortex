@@ -1,4 +1,5 @@
 import { GUI } from "./vendor/lil-gui.esm.min.js"; // lil-gui 0.21.0
+import { addPresetControls, palette } from "./presets.js";
 
 const canvas = document.querySelector("canvas");
 const controlPanel = document.querySelector("#controls");
@@ -24,21 +25,6 @@ const tuningDefaults = {
   shadowDepth: 1,
   goldThreshold: 0.43,
 };
-
-// Keep this order in sync with u_palette_offsets in marbling.frag.
-const palette = [
-  ["black", "Near black", 0x06040d],
-  ["deepBlue", "Deep blue", 0x111067],
-  ["cobalt", "Cobalt", 0x163ae2],
-  ["turquoise", "Turquoise", 0x00bcf1],
-  ["cyan", "Cyan", 0x1bedf8],
-  ["violet", "Violet", 0x681ca0],
-  ["magenta", "Magenta", 0xe01079],
-  ["scarlet", "Scarlet", 0xf71621],
-  ["orange", "Orange", 0xff6912],
-  ["yellow", "Gold color", 0xfbe12d],
-  ["lightGreen", "Lime (bands)", 0xb4f151],
-];
 
 const vertexSource = `#version 300 es
   void main() {
@@ -126,14 +112,18 @@ async function start() {
 
   const options = new URLSearchParams(location.search);
   const bandStyles = ["off", "pockets", "seams", "current"];
-  const initialSettings = {
+  const startingLook = {
     ...tuningDefaults,
     centerX: 46,
     centerY: 57,
     bandStyle: Math.max(0, bandStyles.indexOf(options.get("bands"))),
+  };
+  for (const [key, , color] of palette) startingLook[key] = color;
+
+  const initialSettings = {
+    ...startingLook,
     quality: options.get("resolution") === "4k" ? "4k" : "live",
   };
-  for (const [key, , color] of palette) initialSettings[key] = color;
 
   const settings = { ...initialSettings };
   const playback = { playing: !motionPreference.matches, time: 0, speed: 1 };
@@ -171,7 +161,7 @@ async function start() {
 
   function draw() {
     const { clientWidth, clientHeight } = canvas;
-    if (clientWidth === 0 || clientHeight === 0) return;
+    if (clientWidth === 0 || clientHeight === 0) return false;
     const fullResolution = settings.quality === "4k";
     const maxPixels = fullResolution ? 3840 * 2160 : 2560 * 1440;
     const budgetScale = Math.sqrt(maxPixels / (clientWidth * clientHeight));
@@ -188,6 +178,7 @@ async function start() {
     gl.uniform2f(resolution, drawingBufferWidth, drawingBufferHeight);
     gl.uniform1f(time, playback.time);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return true;
   }
 
   function requestDraw() {
@@ -218,6 +209,53 @@ async function start() {
   }
 
   const gui = new GUI({ container: controlPanel, title: "Shader controls", closeFolders: true });
+
+  const screenshotButton = gui.add({ saveScreenshot }, "saveScreenshot").name("Save screenshot");
+  const screenshotNotice = document.createElement("p");
+  screenshotNotice.className = "screenshot-notice";
+  screenshotNotice.setAttribute("role", "status");
+  gui.$children.append(screenshotNotice);
+
+  async function saveScreenshot() {
+    screenshotButton.disable();
+    screenshotNotice.textContent = "Preparing PNG…";
+    try {
+      // Capture immediately after drawing, before WebGL clears the buffer.
+      if (gl.isContextLost() || !draw()) throw new Error("The shader is not ready to capture.");
+      const { drawingBufferWidth: width, drawingBufferHeight: height } = gl;
+      const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      if (!png) throw new Error("PNG encoding failed.");
+
+      const timestamp = new Date().toISOString().replaceAll(":", "-");
+      const url = URL.createObjectURL(png);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `pigment-vortex-${width}x${height}-${timestamp}.png`;
+      link.hidden = true;
+      document.body.append(link);
+      try {
+        link.click();
+      } finally {
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      }
+      screenshotNotice.textContent = "PNG download started.";
+    } catch (error) {
+      screenshotNotice.textContent = "Could not save the screenshot. Try again.";
+      console.error(error);
+    } finally {
+      screenshotButton.enable();
+    }
+  }
+
+  function applyLook(look) {
+    Object.assign(settings, look);
+    for (const controller of gui.controllersRecursive()) controller.updateDisplay();
+    applySettings();
+    requestDraw();
+  }
+
+  const presets = addPresetControls(gui.addFolder("Presets").open(), { startingLook, settings, applyLook });
   addLookControls(gui, settings);
 
   const transport = gui.addFolder("Playback");
@@ -232,16 +270,16 @@ async function start() {
 
   const actions = {
     reset() {
-      Object.assign(settings, initialSettings);
       Object.assign(playback, { time: 0, speed: 1, playing: !motionPreference.matches });
-      for (const controller of gui.controllersRecursive()) controller.updateDisplay();
-      applySettings();
+      presets.reset();
+      applyLook(initialSettings);
       updatePlayback();
     },
   };
   gui.add(actions, "reset").name("Reset to starting look");
-  gui.onChange(({ object }) => {
+  gui.onChange(({ object, property }) => {
     if (object === settings) {
+      if (property !== "quality") presets.markEdited();
       applySettings();
       requestDraw();
     }
